@@ -166,3 +166,18 @@ def test_online_submission_decoder_matches_offline_pipeline(tmp_path, method):
     dec.reset([pathlib.Path(tag + ".nwb")])
     online = np.concatenate([dec.predict(X[t:t + 1]) for t in range(T)])
     assert np.allclose(online, offline, atol=2e-3, rtol=1e-3)
+
+
+def test_channel_blowup_flags_a_held_in_silent_channel():
+    import importlib.util, pathlib
+    p = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "diagnose_channels.py"
+    spec = importlib.util.spec_from_file_location("diagnose_channels", p)
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    rng = np.random.default_rng(0)
+    ref = [rng.poisson(2.0, size=(3000, 8)).astype(float)]
+    ref[0][:, 3] = rng.poisson(0.01, size=3000)          # nearly silent on held-in days
+    day = [rng.poisson(2.0, size=(1000, 8)).astype(float)]
+    day[0][:, 3] = rng.poisson(2.0, size=1000)            # comes alive later (~200x)
+    out = mod.channel_blowup(ref, day, z_thresh=5.0)
+    assert [c["channel"] for c in out["channels"]][0] == 3
+    assert out["channels"][0]["rate_ratio"] > 50 and out["max_abs_z"] > 10
