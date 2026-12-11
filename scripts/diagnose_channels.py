@@ -2,8 +2,8 @@
 
 For each held-out day, z-score the smoothed counts with the held-in mean/SD (as FrozenHeldInNorm
 does) and report, per channel, the largest |z| and the ratio of the day's mean firing rate to the
-held-in mean rate. Backs the README statements that a few nearly silent M1-A channels "fire 80-280x
-more later, reaching z ~ 77". Needs the task's data (scripts/get_data.py); writes
+held-in mean rate (also the day-mean z). Backs the README statement about a few nearly silent M1-A
+channels (Finding 1). Needs the task's data (scripts/get_data.py); writes
 results/channel_blowup_<task>.json.
 
 Usage: python scripts/diagnose_channels.py [--task m1] [--z 5]
@@ -21,17 +21,18 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 def channel_blowup(ref_X: list[np.ndarray], day_X: list[np.ndarray], z_thresh: float = 5.0) -> dict:
-    """Per-channel max |z| (held-in stats) and day/held-in mean-rate ratio, for channels over z_thresh."""
+    """Per-channel max |z|, day-mean z (held-in stats) and day/held-in mean-rate ratio, for channels over z_thresh."""
     mu, sd = zscore_stats(np.concatenate([smooth(X) for X in ref_X]))
     ref_rate = np.concatenate(ref_X).mean(0)
     day_rate = np.concatenate(day_X).mean(0)
-    zmax = np.max(np.abs(np.concatenate([(smooth(X) - mu) / sd for X in day_X])), axis=0)
+    Z = np.concatenate([(smooth(X) - mu) / sd for X in day_X])
+    zmax, zmean = np.max(np.abs(Z), axis=0), Z.mean(0)
     with np.errstate(divide="ignore"):
         ratio = np.where(ref_rate > 0, day_rate / np.where(ref_rate > 0, ref_rate, 1), np.inf)
     hot = np.flatnonzero(zmax > z_thresh)
     hot = hot[np.argsort(-zmax[hot])]
     return dict(max_abs_z=float(zmax.max()),
-                channels=[dict(channel=int(c), max_abs_z=float(zmax[c]), held_in_rate=float(ref_rate[c]),
+                channels=[dict(channel=int(c), max_abs_z=float(zmax[c]), mean_z=float(zmean[c]), held_in_rate=float(ref_rate[c]),
                                day_rate=float(day_rate[c]), rate_ratio=float(ratio[c])) for c in hot])
 
 

@@ -70,7 +70,8 @@ class FrozenHeldInNorm(Method):
 
 class FrozenHeldInNormClip(FrozenHeldInNorm):
     """Strict zero-shot with z clipped to +/-5. The clip value was fixed a priori (not tuned) after
-    diagnosing that the M1 collapse comes from a few held-in-silent channels reaching z ~ 77."""
+    diagnosing that the M1 collapse comes from a few held-in-silent channels reaching z of
+    82-122 (day-mean z up to 76; results/channel_blowup_m1.json)."""
     name = "frozen_heldin_norm_clip5"
     clip = 5.0
 
